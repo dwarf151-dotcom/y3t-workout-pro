@@ -21,6 +21,8 @@ body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,
 h1{font-size:21px;font-weight:800;letter-spacing:-.3px;margin:4px 0 8px;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .pbar{height:6px;border-radius:99px;background:rgba(128,128,128,.16);overflow:hidden;margin:0 0 10px}
 .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ok));border-radius:99px;transition:width .25s ease}
+.pin-tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ac);background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.28);border-radius:8px;padding:3px 8px;margin:4px 0}
+.pr-goal{font-size:12px;color:var(--wu);font-weight:600;margin:4px 0}
 .bvis{display:flex;align-items:center;justify-content:center;gap:3px;padding:16px 8px;background:var(--bg);border:1px solid var(--bd);border-radius:12px;margin:10px 0;overflow-x:auto}
 .pdisc{display:inline-flex;align-items:center;justify-content:center;border-radius:4px;font-size:10px;font-weight:800;color:#fff;writing-mode:vertical-rl}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-bottom:8px}
@@ -242,7 +244,7 @@ const sv=()=>{S._u=Date.now();try{localStorage.setItem('y3t2',JSON.stringify(S))
 const saveX=()=>{S.X=X;sv()};
 const sk=()=>S.c+'-'+S.k+'-'+d;
 function fresh(e){const v=e.w[S.w],s=[];for(let i=0;i<v.wu;i++)s.push({t:'W'});for(let i=0;i<v.k;i++)s.push({t:'M'});return{n:e.n,s,m:''}}
-function cur(e,make){const k=sk(),ses=S.ses[k];let x=ses&&ses.ex[e.id];if(x)return x;x=fresh(e);if(make)(S.ses[k]=S.ses[k]||{c:S.c,w:S.w,sl:S.k,d,ex:{},t0:Date.now()}).ex[e.id]=x;return x}
+function cur(e,make){const k=sk(),ses=S.ses[k];let x=ses&&ses.ex[e.id];if(x){if(make)ses._u=Date.now();return x}x=fresh(e);if(make){const s0=S.ses[k]=S.ses[k]||{c:S.c,w:S.w,sl:S.k,d,ex:{},t0:Date.now()};s0._u=Date.now();s0.ex[e.id]=x}return x}
 const lastTs=x=>Math.max(0,...x.s.map(s=>s.ts||0));
 function prev(e){const n=e.n,b=base(n),k=sk();let same=null,any=null,nd=null;
  for(const key in S.ses){const ss=S.ses[key];for(const id in ss.ex){if(key==k&&id==String(e.id))continue;const x=ss.ex[id];if(base(x.n)!=b||!x.s.some(s=>s.ok))continue;const t=lastTs(x);
@@ -267,14 +269,27 @@ function labels(){let g=0,j=0;const ch=()=>String.fromCharCode(64+g);return X[d]
 function est(){const E=X[d];let t=0;E.forEach((e,i)=>{const v=e.w[S.w];t+=25+v.wu*(30+Math.min(v.r||60,60))+v.k*(Math.max(25,topRep(v.rep)*3.5)+v.r)+(/드롭/.test(v.t)?40:0)+(/레스트포즈/.test(v.t)?25:0);if(i==E.length-1)t-=v.r});return Math.round(t/60)}
 const fmtS=s=>s.filter(z=>z.ok).map(z=>(z.t=='W'?'W ':z.t=='D'?'D ':'')+(z.kg||'-')+'×'+(z.rp||'-')+(z.rpe?'@'+z.rpe:'')).join(' · ');
 
+function prGoalTxt(e,x,g,fo){const b=base(e.n);let best=0;
+ for(const k in S.ses)for(const id in S.ses[k].ex){const ex=S.ses[k].ex[id];if(base(ex.n)!=b)continue;ex.s.forEach(z=>{if(z.ok&&z.t!='W')best=Math.max(best,e1(z.kg,z.rp,z.rpe))})}
+ if(!best)return'';
+ const si=fo>=0&&x.s[fo]&&x.s[fo].t!='W'?fo:x.s.findIndex(s=>s.t=='M');
+ if(si<0)return'';
+ const w=num(x.s[si].kg)||num(g[si]&&g[si][0]);
+ if(!(w>0))return'';
+ const need=Math.max(1,Math.floor((best/w-1)*30)+1);
+ if(need>35)return`<div class="pr-goal">🎯 현재 최고 추정 1RM ${best}kg</div>`;
+ return`<div class="pr-goal">🎯 신기록 목표: ${fk(w)}kg × ${need}회 이상 (현재 최고 1RM ${best}kg)</div>`}
+
 function card(e,i,lab){const v=e.w[S.w],x=cur(e),p=prev(e),inc=prog(v,p),rwv=cwOf(p,v),g=sug(x,v,p,inc),ss=v.ss&&X[d][i+1],inSS=ss||(i>0&&X[d][i-1].w[S.w].ss);let m=0;const fo=x.skip?-1:x.s.findIndex(s=>!s.ok);
+ const pin=(S.pin&&S.pin[base(e.n)])||'';
  const rows=x.s.map((s,j)=>{const lb=s.t=='W'?'W':s.t=='D'?'D':++m,at=`data-i="${i}" data-j="${j}"`,gg=g[j];
   return `<div class="s T${s.t}${s.ok?' dn':''}"><button class="ty" data-a="ty" ${at}>${lb}</button><input type="number" inputmode="decimal" step="0.5" data-f="kg" ${at} placeholder="${gg[0]===''?'kg':esc(gg[0])}" value="${esc(s.kg??'')}"><input type="number" inputmode="numeric" data-f="rp" ${at} placeholder="${gg[1]===''?'회':esc(gg[1])}" value="${esc(s.rp??'')}"><input type="number" inputmode="decimal" step="0.5" data-f="rpe" ${at} placeholder="${s.t=='W'?'':esc(v.rpe)}" value="${esc(s.rpe??'')}"><button class="ck" data-a="ok" ${at}>${s.ok?'✓':'완료'}</button><button class="x" data-a="del" ${at}>×</button></div>`+(j===fo?stepH(at):'')}).join('');
  return `<section class="c${inSS?' ss':''}${x.skip?' skp':''}"><div class="h"><i>${lab}</i><b>${esc(e.n)}</b>${tg(e.n)}${x.skip?'<small class="tg">건너뜀</small>':''}<button class="sw" data-a="pk" data-i="${i}">🔄 변경</button></div>
+${pin?`<div class="pin-tag">📌 ${esc(pin)}</div>`:''}
 <p>${v.wu?`웜업 ${v.wu} + `:''}본 ${v.k}세트 × ${esc(v.rep)}회 · RPE ${esc(v.rpe)} · ${ss?'쉬지 않고 다음 운동으로':'휴식 '+v.r+'초'}${v.t?'<br>'+esc(v.t):''}</p>
-${p?`<p class="pv">지난번${p.w!=S.w?'('+W[p.w].n.slice(0,3)+')':''} ${dstr(p.t)}: ${esc(fmtS(p.x.s))}</p>`:''}${inc?`<p class="up">⬆ 지난번 본세트를 모두 ${topRep(v.rep)}회 채웠어요 → 이번엔 +${inc}kg</p>`:''}${rwv?`<p class="up">⚖️ ${W[p.w].n.slice(0,3)} 기록으로 계산한 ${v.dl?'디로드(약 70%)':'이번 주('+esc(v.rep)+'회)'} 추천 무게 ${rwv}kg</p>`:''}
+${p?`<p class="pv">지난번${p.w!=S.w?'('+W[p.w].n.slice(0,3)+')':''} ${dstr(p.t)}: ${esc(fmtS(p.x.s))}</p>`:''}${inc?`<p class="up">⬆ 지난번 본세트를 모두 ${topRep(v.rep)}회 채웠어요 → 이번엔 +${inc}kg</p>`:''}${rwv?`<p class="up">⚖️ ${W[p.w].n.slice(0,3)} 기록으로 계산한 ${v.dl?'디로드(약 70%)':'이번 주('+esc(v.rep)+'회)'} 추천 무게 ${rwv}kg</p>`:''}${prGoalTxt(e,x,g,fo)}
 <div class="s hd"><span>세트</span><span>kg</span><span>회</span><span>RPE</span><span></span><span></span></div>${rows}
-${plateLine(e,x,g,fo)}<div class="ad"><button data-a="addM" data-i="${i}">+ 본세트</button><button data-a="addW" data-i="${i}">+ 웜업</button><button data-a="addD" data-i="${i}">+ 드롭</button>${/레스트포즈/.test(v.t)?'<button data-a="rp10">⏱ 레스트포즈 10초</button>':''}<button data-a="skx" data-i="${i}">${x.skip?'↩ 건너뛰기 취소':'⏭ 오늘 건너뛰기'}</button></div>
+${plateLine(e,x,g,fo)}<div class="ad"><button data-a="addM" data-i="${i}">+ 본세트</button><button data-a="addW" data-i="${i}">+ 웜업</button><button data-a="addD" data-i="${i}">+ 드롭</button><button data-a="pin" data-i="${i}">📌 세팅</button>${/레스트포즈/.test(v.t)?'<button data-a="rp10">⏱ 레스트포즈 10초</button>':''}<button data-a="skx" data-i="${i}">${x.skip?'↩ 건너뛰기 취소':'⏭ 오늘 건너뛰기'}</button></div>
 <input class="memo" data-a="memo" data-i="${i}" placeholder="메모 (기구 세팅, 자세, 컨디션)" value="${esc(x.m||'')}"></section>`}
 
 const TG=[[/루마니안|스티프/,'햄스트링·둔근'],[/데드리프트/,'등·햄스트링'],[/레그 컬/,'햄스트링'],[/불가리안|런지/,'대퇴사두·둔근'],[/스쿼트|레그프레스|레그 익스텐션/,'대퇴사두'],[/힙 쓰러스트/,'둔근'],[/어브덕션/,'엉덩이 바깥'],[/어덕션/,'허벅지 안쪽'],[/카프/,'종아리'],[/크런치|레그 레이즈|플랭크|롤아웃/,'복근'],[/오버헤드 트라이셉스|오버헤드 익스텐션/,'삼두(장두)'],[/트라이셉스|푸시다운|스컬크러셔|킥백|벤치 딥스|클로즈그립/,'삼두'],[/베이지안|인클라인 덤벨 컬/,'이두(장두)'],[/해머/,'상완근·이두'],[/컬/,'이두'],[/리어델트|페이스풀/,'뒷어깨'],[/레터럴/,'옆 어깨'],[/프론트 레이즈/,'앞 어깨'],[/업라이트/,'옆 어깨·승모'],[/슈러그/,'승모근'],[/숄더프레스|아놀드|오버헤드 프레스/,'어깨'],[/스트레이트암|랫풀다운|풀업|친업/,'광배'],[/로우/,'등 두께'],[/백 익스텐션/,'척추기립근'],[/인클라인/,'윗가슴'],[/디클라인/,'아랫가슴'],[/벤치|프레스|플라이|크로스오버|펙덱|딥스|푸시업/,'가슴']];
@@ -351,7 +366,13 @@ function P(){const G=['전체',...Object.keys(LIB0),'내 운동'];$('pk').hidden
  $('pk').innerHTML=`<div class="sh"><div class="h"><b>${pk.i==null?'운동 추가':'운동 변경 (모든 주차에 적용)'}</b><button class="sw" data-a="pkx">닫기</button></div><input class="ei" id="pq" placeholder="운동 검색 또는 새 이름 입력" value="${esc(pk.q)}"><div class="tabs">${G.map(g=>`<button class="${g==pk.g?'on':''}" data-a="pkg" data-g="${g}">${g}</button>`).join('')}</div><div class="pl" id="pl"></div></div>`;PL()}
 function PL(){const q=pk.q.trim().toLowerCase(),L=libAll(),has=L.some(z=>z.n.toLowerCase()==q),r=L.filter(z=>(pk.g=='전체'||z.g==pk.g||(pk.g=='내 운동'&&z.u))&&(!q||z.n.toLowerCase().includes(q)));
  const dg=LIB0[pk.g]?pk.g:'내 운동';
- $('pl').innerHTML=(q&&!has?`<div class="pnew"><span>➕ "${esc(pk.q.trim())}" 새 운동</span><label>부위<select id="pkg2">${['내 운동',...Object.keys(LIB0)].map(g=>`<option${g==dg?' selected':''}>${g}</option>`).join('')}</select></label><button data-a="pkc" data-n="${esc(pk.q.trim())}">추가하고 선택</button></div>`:'')+(!q?`<p class="nt">찾는 운동이 없으면 위 칸에 이름을 입력하세요. ${LIB0[pk.g]?pk.g+'에':'원하는 부위에'} 새 운동으로 추가할 수 있어요.</p>`:'')+(r.map(libRow).join('')||(q?'':'<p class="nt">아직 직접 추가한 운동이 없어요. 위 칸에 이름을 입력하면 추가할 수 있어요.</p>'))}
+ let altHtml='';
+ if(pk.i!=null&&!q&&pk.g=='전체'&&X[d][pk.i]){
+  const curE=X[d][pk.i],curT=tgn(curE.n),curCat=TG2C[curT]||'';
+  const alts=L.filter(z=>base(z.n)!=base(curE.n)&&(tgn(z.n)==curT||(curCat&&z.g==curCat))).slice(0,5);
+  if(alts.length)altHtml=`<div class="c" style="margin:4px 0 8px;padding:8px 10px"><b style="font-size:13px">💡 비슷한 자극 대체 운동 추천 (${esc(curT)})</b>${alts.map(libRow).join('')}</div>`;
+ }
+ $('pl').innerHTML=(q&&!has?`<div class="pnew"><span>➕ "${esc(pk.q.trim())}" 새 운동</span><label>부위<select id="pkg2">${['내 운동',...Object.keys(LIB0)].map(g=>`<option${g==dg?' selected':''}>${g}</option>`).join('')}</select></label><button data-a="pkc" data-n="${esc(pk.q.trim())}">추가하고 선택</button></div>`:'')+altHtml+(!q?`<p class="nt">찾는 운동이 없으면 위 칸에 이름을 입력하세요. ${LIB0[pk.g]?pk.g+'에':'원하는 부위에'} 새 운동으로 추가할 수 있어요.</p>`:'')+(r.map(libRow).join('')||(q?'':'<p class="nt">아직 직접 추가한 운동이 없어요. 위 칸에 이름을 입력하면 추가할 수 있어요.</p>'))}
 function libRow(z){const nm=esc(z.n),lab=z.r?(z.g=='기타'?'기본 루틴':z.g+' · 기본 루틴'):z.u&&z.g!='내 운동'?z.g+' · 내 운동':z.g;
  if(pk.ed===z.n)return `<div class="pr pe"><input id="pkn" class="ei" value="${nm}" aria-label="새 이름"><button data-a="pkrs">저장</button><button data-a="pkrx">취소</button></div><label class="ck2 pe2"><input type="checkbox" id="pkra" checked> 루틴·지난 기록의 같은 이름도 바꾸기 (끄면 이 목록에서만 바뀌어요)</label>`;
  return `<div class="pr"><button class="pi" data-a="pks" data-n="${nm}">${nm}<small>${lab}</small></button><button class="x" data-a="pkr" data-n="${nm}" aria-label="${nm} 이름 고치기">✏️</button>${z.u?`<button class="x" data-a="pkd" data-n="${nm}" aria-label="${nm} 지우기">×</button>`:''}</div>`}
@@ -470,6 +491,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(a=='pkd'){S.lib=(S.lib||[]).filter(z=>z.n!=q.n);sv();return PL()}
  if(a=='fw')return fillW();
  if(a=='fwu')return fillWarmups();
+ if(a=='pin'){const k0=base(e.n),curP=(S.pin&&S.pin[k0])||'';const v0=prompt(e.n+' 영구 기구 세팅 메모 (예: 케이블 4칸 · 벤치 30°)\n비우고 확인하면 지워져요:',curP);if(v0===null)return;S.pin=S.pin||{};if(v0.trim())S.pin[k0]=v0.trim();else delete S.pin[k0];sv();R();return toast(v0.trim()?'📌 기구 세팅을 저장했어요':'기구 세팅을 지웠어요')}
  if(a=='st'){const x=cur(e,true),s=x.s[j],v=e.w[S.w],p=prev(e),g=sug(x,v,p,prog(v,p))[j],f=q.sf,b0=num(s[f])||num(f=='kg'?g[0]:g[1])||0;s[f]=String(Math.max(0,Math.round((b0+ +q.v)*100)/100));sv();return R()}
  if(a=='frpe'){const s=cur(e,true).s[j];s.rpe=String(s.rpe)==q.v?'':q.v;sv();return R()}
  if(a=='rp10'){unlock();return start(10,'레스트포즈: 같은 무게로 이어서')}
@@ -489,6 +511,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(a=='edx'){view='w';R();try{window.scrollTo(0,0)}catch(e){}return toast('수정한 내용은 저장됐어요')}
  if(a=='rld'){forceReloadApp();return}
  if(a=='ghsave'){const tk=($('ghtk')||{}).value.trim();if(!tk)return toast('GitHub 토큰을 입력하세요');saveGH({token:tk,gistId:''});ghPull(false).then(()=>renderSet());return}
+ if(a=='ghlink'){if(!GH.token)return toast('먼저 GitHub 토큰을 연결해 주세요');const lk=location.origin+location.pathname+'#gh='+encodeURIComponent(btoa(GH.token));navigator.clipboard.writeText(lk).then(()=>toast('🔗 1초 연결 링크를 복사했어요! 다른 기기 브라우저에 붙여넣으세요')).catch(()=>prompt('아래 링크를 복사해 다른 기기에서 여세요:',lk));return}
  if(a=='ghoff'){saveGH({});ss('📱 이 기기에만 저장 중 · ⚙️ 설정에서 GitHub 동기화를 켜세요');renderSet();return toast('GitHub 동기화를 해제했어요')}
  if(a=='cpd'){const src=X[+q.v]||[],b0=Date.now()%1e9;X[6]=JSON.parse(JSON.stringify(src)).map((e,ix)=>({...e,id:b0+ix}));saveX();R();return toast(D[+q.v]+' 루틴을 일요일에 넣었어요 · ✏️ 수정에서 바꿀 수 있어요')}
  if(a=='anc'){anchor();preStart();sv();R();return toast('이번 주를 사이클 '+S.c+' '+slotName(S.c,S.k,S.w)+'로 맞췄어요')}
@@ -594,7 +617,7 @@ function renderSet(){const c=S.cfg,nb=(f,l)=>`<label>${l}<input type="number" in
  openOv('⚙️ 설정',`<b style="margin-top:0">🐙 GitHub 비공개 자동 동기화 (${GH.token?'연결됨':'미연결'})</b>
 <p class="nt">아이폰·갤럭시·아이패드에 같은 GitHub 토큰(<code>gist</code> 권한)을 입력하면 비공개 메모(Secret Gist)에 자동 저장·동기화돼요.</p>
 <label>GitHub Personal Access Token<input id="ghtk" type="password" placeholder="ghp_xxxxxxxxxxxx" value="${esc(GH.token||'')}"></label>
-<div class="ad"><button data-a="ghsave" class="on">🐙 연결 및 동기화</button>${GH.token?'<button data-a="ghoff">연결 해제</button>':''}</div>
+<div class="ad"><button data-a="ghsave" class="on">🐙 연결 및 동기화</button>${GH.token?'<button data-a="ghlink">🔗 1초 연결 링크 복사</button><button data-a="ghoff">연결 해제</button>':''}</div>
 <details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--ac)">📖 1분 토큰 발급 방법</summary><p class="nt">github.com/settings/tokens/new 접속 → 만료기간 No expiration → <b>gist</b> 체크 → 생성된 <code>ghp_...</code> 토큰을 세 기기에 동일하게 입력</p></details>
 <b>소리·화면</b><div id="setx"></div>
 <label>화면 테마<select data-cf="theme"><option value="auto"${c.theme=='auto'?' selected':''}>시스템 설정 따름</option><option value="dark"${c.theme=='dark'?' selected':''}>다크 모드</option><option value="light"${c.theme=='light'?' selected':''}>라이트 모드</option></select></label>
@@ -705,13 +728,38 @@ function histExtra(A){let h='';const M={};
  if(Vpts.length>=2){h+=`<section class="c"><b>🔥 일자별 총 볼륨 (kg)</b>${svgLine(Vpts.map(o=>({y:Math.round(o.vol),lab:dstr(o.b),tip:`${dstr(o.b)} · ${D[o.s.d]} · ${Math.round(o.vol).toLocaleString()}kg`})),'총 볼륨')}<p class="tip nt">점을 누르면 그날 볼륨이 보여요</p></section>`}
  const PRs=Object.values(M).map(m=>{const best=m.L.reduce((a,b)=>b.best.v>a.best.v?b:a);return{n:m.n,v:best.best.v,z:best.best.z}}).sort((a,b)=>b.v-a.v).slice(0,8);
  if(PRs.length){h+=`<section class="c"><b>🏆 개인 최고 기록 (PR) 명예의 전당</b>${PRs.map(p=>`<div class="hr"><span>${esc(p.n)}</span><span><b>${p.v}kg</b> <small class="mut">(${esc(p.z.kg)}×${esc(p.z.rp)})</small></span></div>`).join('')}</section>`}
+ const cyc={};A.forEach(o=>{const c=o.s.c;if(!(c>=1))return;const g=cyc[c]=cyc[c]||{days:0,sets:0,vol:0};g.days++;g.sets+=o.n;g.vol+=o.vol});
+ const cks=Object.keys(cyc).map(Number).sort((a,b)=>a-b);
+ if(cks.length){h+=`<section class="c"><b>📊 사이클별 성장 비교</b>${cks.map((c,idx)=>{const g=cyc[c],pv=idx>0?cyc[cks[idx-1]]:null,df=pv&&pv.vol>0?Math.round((g.vol-pv.vol)/pv.vol*1000)/10:null;
+  return`<div class="hr"><span><b>사이클 ${c}</b> · ${g.days}일 · ${g.sets}세트</span><span>${Math.round(g.vol).toLocaleString()}kg${df!=null?(df>0?` <b style="color:var(--ok)">(▲${df}%)</b>`:df<0?` <b style="color:var(--warn)">(▼${-df}%)</b>`:' (유지)'):''}</span></div>`}).join('')}</section>`}
+ h+=`<section class="c"><b>🤖 무료 내장 스마트 코치</b><p class="nt">로그인이나 API 키 없이 최근 운동 기록·RPE·컨디션·회복도를 분석해 증량 종목과 디로드 필요 여부를 진단해 드려요.</p><div class="ad"><button id="aib" data-a="ai" class="on">🧠 지금 분석하기</button></div><div id="aio" class="ai"></div></section>`;
+ setTimeout(showAi,0);
  return h}
 const tipH=ev=>{const c=ev.target&&ev.target.closest&&ev.target.closest('circle[data-tip]');if(!c)return;const sec=c.closest('section'),p=sec&&sec.querySelector('.tip');if(p){p.textContent=c.getAttribute('data-tip');p.className='tip pv'}};
 document.addEventListener('click',tipH);document.addEventListener('pointerover',tipH);
 
 let aiCtl=null,aiText='';
-function showAi(){}
-async function coach(){}
+function showAi(){const o=$('aio');if(o)o.textContent=aiText}
+function coach(){
+ const A=[];for(const k in S.ses){const s=S.ses[k],ex=Object.values(s.ex).filter(x=>x.s.some(z=>z.ok));if(!ex.length)continue;let b=0,vol=0,n=0;ex.forEach(x=>x.s.forEach(z=>{if(!z.ok)return;n++;if(z.ts)b=Math.max(b,z.ts);if(z.t!='W')vol+=(num(z.kg)||0)*(num(z.rp)||0)}));A.push({s,ex,b,vol,n})}
+ if(!A.length){aiText='아직 완료한 운동 기록이 없어요. 최소 1회 이상 운동을 기록한 뒤 눌러 주세요.';return showAi()}
+ A.sort((p,q)=>q.b-p.b);const rec14=A.filter(o=>Date.now()-o.b<14*864e5);
+ const ups=[],stalls=[];
+ X.forEach(day=>day.forEach(e=>{const v=e.w[S.w],p=prev(e);if(prog(v,p)>0&&!ups.some(u=>u.n==e.n)){const top=Math.max(0,...p.x.s.filter(s=>s.ok&&s.t=='M').map(s=>num(s.kg)||0));if(top>0)ups.push({n:e.n,kg:top+2.5})}}));
+ const M={};A.forEach(o=>o.ex.forEach(x=>{let best=null;x.s.forEach(z=>{if(!z.ok||z.t=='W')return;const v=e1(z.kg,z.rp,z.rpe);if(v&&(!best||v>best.v))best={v,z}});if(!best)return;const b0=base(x.n);(M[b0]=M[b0]||{n:x.n,L:[]}).L.push({t:o.b,w:o.s.w,c:o.s.c,best})}));
+ Object.values(M).forEach(m=>{if(stallW(m.L).length)stalls.push(m.n)});
+ const ml=musLoad(),redM=Object.keys(ml).filter(m=>ml[m].last&&(100-ml[m].f/6*100)<50);
+ const cList=rec14.map(o=>o.s.cond).filter(Boolean);
+ const avgFa=cList.filter(c=>c.fa).reduce((a,c)=>a+ +c.fa,0)/(cList.filter(c=>c.fa).length||1);
+ const avgPa=cList.filter(c=>c.pa).reduce((a,c)=>a+ +c.pa,0)/(cList.filter(c=>c.pa).length||1);
+ const needDeload=avgFa>=4||avgPa>=3||redM.length>=4;
+ const lines=[];
+ lines.push(`1. 최근 14일 요약: 총 ${rec14.length}회 운동 · ${rec14.reduce((a,o)=>a+o.n,0)}세트 · 누적 볼륨 ${Math.round(rec14.reduce((a,o)=>a+o.vol,0)).toLocaleString()}kg`);
+ lines.push(`\n2. 다음 운동 증량 추천 (+2.5kg):\n`+(ups.length?ups.slice(0,5).map(u=>` - ${u.n} → ${u.kg}kg (목표 상한 횟수 달성)`).join('\n'):' - 현재 조건을 충족한 증량 대기 종목이 없습니다. 목표 상한 횟수를 먼저 채워 보세요.'));
+ lines.push(`\n3. 정체기 점검:\n`+(stalls.length?` - ⚠️ ${stalls.join(', ')}: 2사이클째 정체 중입니다. 🔄 변경으로 대체 운동으로 교체하거나 무게를 10% 낮춰 보세요.`:' - 정체된 종목 없이 고르게 성장 중입니다!'));
+ lines.push(`\n4. 회복 & 디로드 진단:\n`+(needDeload?` - 🛑 피로 누적 신호가 감지되었습니다(회복 중 부위: ${redM.join(', ')||'없음'}). 다음 주에 '＋ 주차 추가 → 디로드'를 넣거나 하루 더 쉬어 주세요.`:` - ✅ 전반적인 회복 상태가 양호합니다.${redM.length?' (현재 회복 중: '+redM.join(', ')+')':''}`));
+ aiText=lines.join('\n');showAi();
+}
 
 function planOf(c){const P=(S.cfg&&S.cfg.plans&&S.cfg.plans[c])||(S.cfg&&S.cfg.plan);return Array.isArray(P)&&P.length?P:[0,1,2]}
 const slOf=se=>se.sl!=null?se.sl:se.w;
@@ -794,15 +842,31 @@ async function ghPush(){
  }catch(e){ss('⚠️ GitHub 저장 실패 · 이 기기에는 저장돼 있어요')}
  busy=false;if(again){again=false;ghPush()}
 }
+function mergeState(local,rem){
+ const m=(rem._u||0)>(local._u||0)?{...local,...rem}:{...rem,...local};
+ m.ses={...(local.ses||{})};
+ for(const k in (rem.ses||{})){
+  const ls=m.ses[k],rs=rem.ses[k];
+  const lt=ls?(ls._u||seDate(ls)||ls.t0||0):0,rt0=rs?(rs._u||seDate(rs)||rs.t0||0):0;
+  if(!ls||rt0>lt)m.ses[k]=rs;
+ }
+ m.pin={...(local.pin||{}),...(rem.pin||{})};
+ if(local.pin&&rem.pin&&(local._u||0)>(rem._u||0))m.pin={...rem.pin,...local.pin};
+ m._u=Math.max(local._u||0,rem._u||0);
+ return m;
+}
 async function ghPull(silent){
  if(!GH.token)return;
  try{const id=await ghEnsureId();
   const r=await fetch('https://api.github.com/gists/'+id,{headers:{Authorization:'Bearer '+GH.token,Accept:'application/vnd.github+json'}});
   if(!r.ok)throw new Error('GET '+r.status);
   const g=await r.json(),raw=g.files&&g.files['y3t-sync.json']&&g.files['y3t-sync.json'].content;
-  if(raw){const rem=JSON.parse(raw);
-   if((rem._u||0)>(S._u||0)){S=rem;S.c=S.c||1;S.w=S.w||0;fixCfg();autoSel();X=Array.isArray(S.X)&&S.X.length>=6?S.X:mk(DEF);fixX();try{localStorage.setItem('y3t2',JSON.stringify(S))}catch(e){}R();if(!silent)toast('🐙 다른 기기의 최신 기록을 불러왔어요')}
-   else if((S._u||0)>(rem._u||0)){await ghPush()}
+  if(raw){const rem=JSON.parse(raw),before=JSON.stringify(S);
+   S=mergeState(S,rem);S.c=S.c||1;S.w=S.w||0;fixCfg();autoSel();X=Array.isArray(S.X)&&S.X.length>=6?S.X:mk(DEF);fixX();
+   const after=JSON.stringify(S);
+   try{localStorage.setItem('y3t2',after)}catch(e){}
+   if(after!==before){R();if(!silent)toast('🐙 다른 기기의 기록과 안전하게 병합했어요')}
+   if(after!==raw)await ghPush();
   }
   okMsg();
  }catch(e){ss('⚠️ GitHub 연결 실패 · ⚙️ 설정에서 토큰을 확인하세요');if(!silent)toast('⚠️ GitHub 토큰(gist 권한)을 확인해 주세요')}
@@ -814,6 +878,9 @@ fixCfg();autoSel();sv();
 if(S.te&&S.te<=Date.now()){delete S.te;delete S.tn}
 if(S.te&&S.te>Date.now()){end=S.te;nxt=S.tn||'';$('nx').textContent=nxt?'다음: '+nxt:'';$('bar').hidden=false;tick();tm=setInterval(tick,250)}
 R();
+if(location.hash&&location.hash.startsWith('#gh=')){
+ try{const tk=atob(decodeURIComponent(location.hash.slice(4)));if(tk){saveGH({token:tk,gistId:''});history.replaceState(null,'',location.pathname+location.search);toast('🐙 1초 연결 완료! GitHub 기록을 불러옵니다…')}}catch(e){}
+}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{})}
 if(GH.token){ss('🐙 GitHub 연결 중…');ghPull(true)}else{ss('📱 이 기기에만 저장 중 · ⚙️ 설정에서 GitHub 동기화를 켜세요')}
 </script>
