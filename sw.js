@@ -1,5 +1,5 @@
-const CACHE_NAME = 'y3t-pro-v4';
-const ASSETS = ['./', './index.html', './styles.css', './data.js', './app.js', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'y3t-pro-v5';
+const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
