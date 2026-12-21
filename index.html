@@ -220,6 +220,9 @@ const num=v=>parseFloat(v);
 const base=n=>String(n).replace(/\s*\(.*?\)\s*/g,' ').trim();
 const topRep=s=>{const m=String(s).match(/\d+(\.\d+)?/g);return m?+m[m.length-1]:0};
 const r25=x=>Math.round(x/2.5)*2.5;
+const minPlate=()=>Math.min(...(S&&S.cfg&&S.cfg.pl&&S.cfg.pl.length?S.cfg.pl:[2.5]));
+const kgStep=n=>{const eq=n&&eqp(n);return eq?fk(minPlate()*2):2.5};
+const snapKg=(x,n)=>{if(!(x>0))return 0;const eq=n&&eqp(n);if(!eq)return r25(x);const bar=eq[1],st=minPlate()*2;if(x<=bar)return bar;return fk(bar+Math.round((x-bar)/st)*st)};
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const dstr=t=>t?new Date(t).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric',weekday:'short'}):'날짜 없음';
 const e1=(kg,rp,rpe)=>{kg=num(kg);rp=num(rp);if(!(kg>0&&rp>0))return 0;const q=rp+(num(rpe)>0?Math.max(0,10-num(rpe)):0);return Math.round(kg*(1+q/30)*2)/2};
@@ -250,20 +253,20 @@ function prev(e){const n=e.n,b=base(n),k=sk();let same=null,any=null,nd=null;
  for(const key in S.ses){const ss=S.ses[key];for(const id in ss.ex){if(key==k&&id==String(e.id))continue;const x=ss.ex[id];if(base(x.n)!=b||!x.s.some(s=>s.ok))continue;const t=lastTs(x);
   if(!any||t>any.t)any={x,t,w:ss.w};if(ss.w==S.w&&(!same||t>same.t))same={x,t,w:ss.w};if(ss.w!=3&&(!nd||t>nd.t))nd={x,t,w:ss.w}}}
  return S.w==3?(nd||same||any):(same||any)}
-function prog(v,p){if(!p||p.w!=S.w)return 0;const M=p.x.s.filter(s=>s.t=='M');const tr=topRep(v.rep),tp=topRep(v.rpe);
- if(!M.length||!tr)return 0;return M.every(s=>s.ok&&num(s.rp)>=tr&&!(num(s.rpe)>tp))?2.5:0}
-function rw(p,v){const tr=topRep(v.rep),tp=topRep(v.rpe)||9;if(!tr)return 0;let best=0;
+function prog(v,p,en){if(!p||p.w!=S.w)return 0;const M=p.x.s.filter(s=>s.t=='M');const tr=topRep(v.rep),tp=topRep(v.rpe);
+ if(!M.length||!tr)return 0;return M.every(s=>s.ok&&num(s.rp)>=tr&&!(num(s.rpe)>tp))?kgStep(en):0}
+function rw(p,v,en){const tr=topRep(v.rep),tp=topRep(v.rpe)||9;if(!tr)return 0;let best=0;
  p.x.s.forEach(z=>{if(z.ok&&z.t=='M')best=Math.max(best,e1(z.kg,z.rp,z.rpe))});if(!best)return 0;
- return r25(best/(1+(tr+Math.max(0,10-tp))/30))||0}
-function sug(x,v,p,inc){const P={W:[],M:[],D:[]};if(p)p.x.s.forEach(s=>{if(s.ok&&P[s.t])P[s.t].push(s)});
- const cw=cwOf(p,v),top=cw||Math.max(0,...P.M.map(s=>num(s.kg)||0)),nW=x.s.filter(s=>s.t=='W').length,pct=nW<=1?[.6]:nW==2?[.5,.75]:[.45,.65,.8,.9],c={W:0,M:0,D:0};
+ return snapKg(best/(1+(tr+Math.max(0,10-tp))/30),en)||0}
+function sug(x,v,p,inc,en){const P={W:[],M:[],D:[]};if(p)p.x.s.forEach(s=>{if(s.ok&&P[s.t])P[s.t].push(s)});
+ const cw=cwOf(p,v,en),top=cw||Math.max(0,...P.M.map(s=>num(s.kg)||0)),nW=x.s.filter(s=>s.t=='W').length,pct=nW<=1?[.6]:nW==2?[.5,.75]:[.45,.65,.8,.9],c={W:0,M:0,D:0};
  const out=[];x.s.forEach((s,j)=>out.push((()=>{const i=c[s.t]++,L=P[s.t]||[],q=L[i]||L[L.length-1];
-  if(s.t=='D'){const pv=x.s[j-1],bk=num(pv&&pv.kg)||num(out[j-1]&&out[j-1][0]);if(bk>0)return[r25(bk*.75)||'',q?q.rp:'']}
-  if(s.t=='W'){if(q&&!cw)return[q.kg,q.rp];if(top)return[r25(top*pct[Math.min(i,pct.length-1)]),[10,6,4,3][i]||3];return['','']}
+  if(s.t=='D'){const pv=x.s[j-1],bk=num(pv&&pv.kg)||num(out[j-1]&&out[j-1][0]);if(bk>0)return[snapKg(bk*.75,en)||'',q?q.rp:'']}
+  if(s.t=='W'){if(q&&!cw)return[q.kg,q.rp];if(top)return[snapKg(top*pct[Math.min(i,pct.length-1)],en),[10,6,4,3][i]||3];return['','']}
   if(s.t=='M'&&q&&cw)return[cw,String(topRep(v.rep)||q.rp)];
-  if(s.t=='M'&&q){const kg=num(q.kg);return[kg>0?kg+inc:'',q.rp]}
+  if(s.t=='M'&&q){const kg=num(q.kg);return[kg>0?snapKg(kg+inc,en):'',q.rp]}
   if(q)return[q.kg,q.rp];
-  if(s.t=='D'&&top)return[r25(top*.7),''];
+  if(s.t=='D'&&top)return[snapKg(top*.7,en),''];
   return['','']})()));return out}
 function labels(){let g=0,j=0;const ch=()=>String.fromCharCode(64+g);return X[d].map((e,i)=>{if(i>0&&X[d][i-1].w[S.w].ss){j++;return ch()+j}g++;j=1;return e.w[S.w].ss&&X[d][i+1]?ch()+'1':ch()})}
 function est(){const E=X[d];let t=0;E.forEach((e,i)=>{const v=e.w[S.w];t+=25+v.wu*(30+Math.min(v.r||60,60))+v.k*(Math.max(25,topRep(v.rep)*3.5)+v.r)+(/드롭/.test(v.t)?40:0)+(/레스트포즈/.test(v.t)?25:0);if(i==E.length-1)t-=v.r});return Math.round(t/60)}
@@ -280,10 +283,10 @@ function prGoalTxt(e,x,g,fo){const b=base(e.n);let best=0;
  if(need>35)return`<div class="pr-goal">🎯 현재 최고 추정 1RM ${best}kg</div>`;
  return`<div class="pr-goal">🎯 신기록 목표: ${fk(w)}kg × ${need}회 이상 (현재 최고 1RM ${best}kg)</div>`}
 
-function card(e,i,lab){const v=e.w[S.w],x=cur(e),p=prev(e),inc=prog(v,p),rwv=cwOf(p,v),g=sug(x,v,p,inc),ss=v.ss&&X[d][i+1],inSS=ss||(i>0&&X[d][i-1].w[S.w].ss);let m=0;const fo=x.skip?-1:x.s.findIndex(s=>!s.ok);
+function card(e,i,lab){const v=e.w[S.w],x=cur(e),p=prev(e),inc=prog(v,p,e.n),rwv=cwOf(p,v,e.n),g=sug(x,v,p,inc,e.n),ss=v.ss&&X[d][i+1],inSS=ss||(i>0&&X[d][i-1].w[S.w].ss);let m=0;const fo=x.skip?-1:x.s.findIndex(s=>!s.ok);
  const pin=(S.pin&&S.pin[base(e.n)])||'';
  const rows=x.s.map((s,j)=>{const lb=s.t=='W'?'W':s.t=='D'?'D':++m,at=`data-i="${i}" data-j="${j}"`,gg=g[j];
-  return `<div class="s T${s.t}${s.ok?' dn':''}"><button class="ty" data-a="ty" ${at}>${lb}</button><input type="number" inputmode="decimal" step="0.5" data-f="kg" ${at} placeholder="${gg[0]===''?'kg':esc(gg[0])}" value="${esc(s.kg??'')}"><input type="number" inputmode="numeric" data-f="rp" ${at} placeholder="${gg[1]===''?'회':esc(gg[1])}" value="${esc(s.rp??'')}"><input type="number" inputmode="decimal" step="0.5" data-f="rpe" ${at} placeholder="${s.t=='W'?'':esc(v.rpe)}" value="${esc(s.rpe??'')}"><button class="ck" data-a="ok" ${at}>${s.ok?'✓':'완료'}</button><button class="x" data-a="del" ${at}>×</button></div>`+(j===fo?stepH(at):'')}).join('');
+  return `<div class="s T${s.t}${s.ok?' dn':''}"><button class="ty" data-a="ty" ${at}>${lb}</button><input type="number" inputmode="decimal" step="0.5" data-f="kg" ${at} placeholder="${gg[0]===''?'kg':esc(gg[0])}" value="${esc(s.kg??'')}"><input type="number" inputmode="numeric" data-f="rp" ${at} placeholder="${gg[1]===''?'회':esc(gg[1])}" value="${esc(s.rp??'')}"><input type="number" inputmode="decimal" step="0.5" data-f="rpe" ${at} placeholder="${s.t=='W'?'':esc(v.rpe)}" value="${esc(s.rpe??'')}"><button class="ck" data-a="ok" ${at}>${s.ok?'✓':'완료'}</button><button class="x" data-a="del" ${at}>×</button></div>`+(j===fo?stepH(at,e.n):'')}).join('');
  return `<section class="c${inSS?' ss':''}${x.skip?' skp':''}"><div class="h"><i>${lab}</i><b>${esc(e.n)}</b>${tg(e.n)}${x.skip?'<small class="tg">건너뜀</small>':''}<button class="sw" data-a="pk" data-i="${i}">🔄 변경</button></div>
 ${pin?`<div class="pin-tag">📌 ${esc(pin)}</div>`:''}
 <p>${v.wu?`웜업 ${v.wu} + `:''}본 ${v.k}세트 × ${esc(v.rep)}회 · RPE ${esc(v.rpe)} · ${ss?'쉬지 않고 다음 운동으로':'휴식 '+v.r+'초'}${v.t?'<br>'+esc(v.t):''}</p>
@@ -333,7 +336,7 @@ function R(){fixX();$('cn').textContent=S.c;const t=view=='w'||view=='e';['wt','
  if(S.cfg.focus){$('list').innerHTML=focusView();return}
  const lab=labels();$('list').innerHTML=(X[d].length?dayBar()+condRow():'')+X[d].map((e,i)=>card(e,i,lab[i])).join('')+(X[d].length?'':d==6?sunEmpty():'<p class="nt">운동이 없어요. 아래 버튼으로 추가하세요.</p>')+'<div class="ad"><button data-a="addE">+ 운동 추가</button><button data-a="toE">🗑 운동 삭제·순서 변경</button></div>'}
 const wtime=(se,a)=>{const a0=se&&se.st&&!(se.st>=a)?se.st:a;return Math.max(0,((se&&se.end)||(se&&se.ps)||Date.now())-a0-((se&&se.pz)||0))};
-function fillW(){let n=0;X[d].forEach(e=>{const p=prev(e);if(!p)return;const v=e.w[S.w],x0=cur(e),g=sug(x0,v,p,prog(v,p));
+function fillW(){let n=0;X[d].forEach(e=>{const p=prev(e);if(!p)return;const v=e.w[S.w],x0=cur(e),g=sug(x0,v,p,prog(v,p,e.n),e.n);
   const need=x0.s.some((s,j)=>!s.ok&&(s.kg==null||s.kg==='')&&g[j][0]!=='');if(!need)return;
   const x=cur(e,true);x.s.forEach((s,j)=>{if(!s.ok&&(s.kg==null||s.kg==='')&&g[j][0]!==''){s.kg=String(g[j][0]);n++}})});
  if(!n)return toast('채울 무게가 없어요 · 같은 운동의 지난 기록이 있어야 해요');sv();R();toast('⚖️ '+n+'세트에 추천 무게를 채웠어요 · 직접 바꿔도 돼요')}
@@ -467,7 +470,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(q.t!=null){unlock();return start(+q.t,'')}
  if(!a)return;
  if(a=='ok'){const x=cur(e,true),s=x.s[j],v=e.w[S.w];s.ok=!s.ok;
-  if(s.ok){fl={i,t:s.t,k:sk()};const p=prev(e),g=sug(x,v,p,prog(v,p))[j];if(s.kg==null||s.kg==='')s.kg=g[0]===''?'':String(g[0]);if(s.rp==null||s.rp==='')s.rp=g[1]===''?'':String(g[1]);s.ts=Date.now();{const se0=S.ses[sk()];if(se0){reopen(se0);delete se0.skip}pr_=0}const pr=prFor(e,s);
+  if(s.ok){fl={i,t:s.t,k:sk()};const p=prev(e),g=sug(x,v,p,prog(v,p,e.n),e.n)[j];if(s.kg==null||s.kg==='')s.kg=g[0]===''?'':String(g[0]);if(s.rp==null||s.rp==='')s.rp=g[1]===''?'':String(g[1]);s.ts=Date.now();{const se0=S.ses[sk()];if(se0){reopen(se0);delete se0.skip}pr_=0}const pr=prFor(e,s);
    const sup=v.ss&&X[d][i+1]&&s.t!='W',r=s.t=='D'||sup?0:s.t=='W'?Math.min(v.r||60,60):v.r,nx=nextUp(i,s.t);sv();R();unlock();
    if(!nx){stop();sv();R();askEnd()}else if(r>0)start(r,nx);else{stop();const m0=(s.t=='D'?'드롭: 무게 내리고 바로 이어서':'슈퍼세트: 쉬지 말고 바로')+(nx?' → '+nx:'');toast(m0)}if(pr)toast('🏆 신기록! '+e.n+' 추정 1RM '+pr+'kg');if(s.t!='W'&&(s.rpe==null||s.rpe===''))askRpe(e,j)}
   else{delete s.ts;hideRq();sv();R();stop()}return}
@@ -492,7 +495,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(a=='fw')return fillW();
  if(a=='fwu')return fillWarmups();
  if(a=='pin'){const k0=base(e.n),curP=(S.pin&&S.pin[k0])||'';const v0=prompt(e.n+' 영구 기구 세팅 메모 (예: 케이블 4칸 · 벤치 30°)\n비우고 확인하면 지워져요:',curP);if(v0===null)return;S.pin=S.pin||{};if(v0.trim())S.pin[k0]=v0.trim();else delete S.pin[k0];sv();R();return toast(v0.trim()?'📌 기구 세팅을 저장했어요':'기구 세팅을 지웠어요')}
- if(a=='st'){const x=cur(e,true),s=x.s[j],v=e.w[S.w],p=prev(e),g=sug(x,v,p,prog(v,p))[j],f=q.sf,b0=num(s[f])||num(f=='kg'?g[0]:g[1])||0;s[f]=String(Math.max(0,Math.round((b0+ +q.v)*100)/100));sv();return R()}
+ if(a=='st'){const x=cur(e,true),s=x.s[j],v=e.w[S.w],p=prev(e),g=sug(x,v,p,prog(v,p,e.n),e.n)[j],f=q.sf,b0=num(s[f])||num(f=='kg'?g[0]:g[1])||0;s[f]=String(Math.max(0,Math.round((b0+ +q.v)*100)/100));sv();return R()}
  if(a=='frpe'){const s=cur(e,true).s[j];s.rpe=String(s.rpe)==q.v?'':q.v;sv();return R()}
  if(a=='rp10'){unlock();return start(10,'레스트포즈: 같은 무게로 이어서')}
  if(a=='rq')return setRq(q.v);
@@ -549,7 +552,7 @@ const mon=t=>{const x=new Date(t);x.setHours(0,0,0,0);return x.getTime()-((x.get
 let dayK=ymd(Date.now());
 function fillWarmups(){let n=0;X[d].forEach(e=>{const x0=cur(e),m1=x0.s.find(s=>s.t=='M'&&num(s.kg)>0);if(!m1)return;const top=num(m1.kg),ws=x0.s.filter(s=>s.t=='W');if(!ws.length)return;
  const pct=ws.length<=1?[.6]:ws.length==2?[.5,.75]:[.45,.65,.8,.9],rps=[10,6,4,3],x=cur(e,true);let wi=0;
- x.s.forEach(s=>{if(s.t=='W'){if(!s.ok){s.kg=String(r25(top*pct[Math.min(wi,pct.length-1)])||2.5);s.rp=String(rps[wi]||3);n++}wi++}})});
+ x.s.forEach(s=>{if(s.t=='W'){if(!s.ok){s.kg=String(snapKg(top*pct[Math.min(wi,pct.length-1)],e.n)||kgStep(e.n));s.rp=String(rps[wi]||3);n++}wi++}})});
  if(!n)return toast('본세트 무게(kg)를 먼저 입력하면 웜업을 계산해 드려요');sv();R();toast('🔥 '+n+'개 웜업 세트 무게를 자동 계산했어요')}
 function fixCfg(){S.cfg=Object.assign({sb:15,bb:20,jb:0,pl:[25,20,15,10,5,2.5,1.25],voice:false,auto:true,focus:false,start:'',plan:[0,1,2],plans:{},theme:'auto'},S.cfg||{});
  if(S.cfg.theme=='dark'||S.cfg.theme=='light')document.documentElement.setAttribute('data-theme',S.cfg.theme);else document.documentElement.removeAttribute('data-theme');
@@ -582,14 +585,14 @@ const fk=x=>+(+x).toFixed(2);
 function plTxt(kg,eq){const r=plates(kg,eq[1]);if(!r)return'';return '한쪽 '+(r.out.join(' + ')||'없음')+(r.rest>0?` · 원판이 안 맞아요(${fk(kg-r.rest*2)}kg 가능)`:'')}
 function plateLine(e,x,g,j){if(j<0||!x.s[j])return'';const eq=eqp(e.n);if(!eq)return'';const w=num(x.s[j].kg)||num(g[j]&&g[j][0]);if(!(w>0))return'';
  const t=plTxt(w,eq);return t?`<p class="pv">🔩 ${x.s[j].t=='W'?'웜업':'다음 세트'} ${fk(w)}kg · ${t} <span class="mut">(${eq[0]} ${eq[0]=='재머암'?'기본':'봉'} ${eq[1]}kg)</span></p>`:''}
-const stepH=at=>`<div class="stp">kg<button data-a="st" data-sf="kg" data-v="-2.5" ${at}>−2.5</button><button data-a="st" data-sf="kg" data-v="2.5" ${at}>+2.5</button> 회<button data-a="st" data-sf="rp" data-v="-1" ${at}>−1</button><button data-a="st" data-sf="rp" data-v="1" ${at}>+1</button></div>`;
+const stepH=(at,en)=>{const st=kgStep(en);return `<div class="stp">kg<button data-a="st" data-sf="kg" data-v="${-st}" ${at}>−${st}</button><button data-a="st" data-sf="kg" data-v="${st}" ${at}>+${st}</button> 회<button data-a="st" data-sf="rp" data-v="-1" ${at}>−1</button><button data-a="st" data-sf="rp" data-v="1" ${at}>+1</button></div>`};
 
 let fl=null;
 function sunEmpty(){return `<section class="c"><b>☀️ 일요일은 자유 운동 날이에요</b><p>쉬어도 되고, 하고 싶은 날만 운동하면 돼요. 아래에서 다른 요일 루틴을 가져오거나 + 운동 추가로 원하는 운동을 넣으세요.</p><div class="ad">${D.slice(0,6).map((x,i)=>`<button data-a="cpd" data-v="${i}">📋 ${x} 가져오기</button>`).join('')}</div></section>`}
 function focusView(){const E=X[d];if(!E.length)return '<p class="nt">운동이 없어요. 📋 목록 보기에서 추가하세요.</p><div class="ad"><button data-a="fcs">📋 목록 보기</button></div>';
  const same=fl&&fl.k==sk(),r=nextIdx(same?fl.i:null,same?fl.t:null);let tot=0,dn=0;E.forEach(e=>{const x0=cur(e);x0.s.forEach(s=>{if(x0.skip&&!s.ok)return;tot++;if(s.ok)dn++})});
  if(!r)return `<section class="c fc"><div class="fs">🎉 오늘 세트를 모두 끝냈어요</div><p>${dn}세트 완료 · 📊 기록에서 오늘 내용을 볼 수 있어요.</p></section><div class="ad"><button data-a="fcs">📋 목록 보기</button></div>`;
- const [i,j]=r,e=E[i],v=e.w[S.w],x=cur(e),p=prev(e),g=sug(x,v,p,prog(v,p)),s=x.s[j],gg=g[j],lab=labels()[i],at=`data-i="${i}" data-j="${j}"`;
+ const [i,j]=r,e=E[i],v=e.w[S.w],x=cur(e),p=prev(e),g=sug(x,v,p,prog(v,p,e.n),e.n),s=x.s[j],gg=g[j],lab=labels()[i],at=`data-i="${i}" data-j="${j}"`,stK=kgStep(e.n);
  const tN=x.s.filter(z=>z.t==s.t).length,mI=x.s.slice(0,j+1).filter(z=>z.t==s.t).length,sl=(s.t=='W'?'웜업':s.t=='D'?'드롭':'본세트')+` ${mI}/${tN}`;
  const tgt=s.t=='W'?'가볍게 몸 풀기':s.t=='D'?'무게를 내려 바로 이어서 한계까지':`목표 ${esc(v.rep)}회 · RPE ${esc(v.rpe)}`;
  const ssC=(v.ss&&E[i+1])||(i>0&&E[i-1].w[S.w].ss);
@@ -597,7 +600,7 @@ function focusView(){const E=X[d];if(!E.length)return '<p class="nt">운동이 �
  return `<section class="c fc${ssC?' ss':''}"><div class="h"><i>${lab}</i><b>${esc(e.n)}</b>${tg(e.n)}</div>
 <div class="fs">${sl}</div><p>${tgt}${v.t?'<br>'+esc(v.t):''}</p>
 ${p?`<p class="pv">지난번${p.w!=S.w?'('+W[p.w].n.slice(0,3)+')':''} ${dstr(p.t)}: ${esc(fmtS(p.x.s))}</p>`:''}
-<div class="fg"><span>무게 kg</span><button data-a="st" data-sf="kg" data-v="-2.5" ${at}>−2.5</button><input type="number" inputmode="decimal" step="0.5" data-f="kg" ${at} placeholder="${gg[0]===''?'kg':esc(gg[0])}" value="${esc(s.kg??'')}"><button data-a="st" data-sf="kg" data-v="2.5" ${at}>+2.5</button></div>
+<div class="fg"><span>무게 kg</span><button data-a="st" data-sf="kg" data-v="${-stK}" ${at}>−${stK}</button><input type="number" inputmode="decimal" step="0.5" data-f="kg" ${at} placeholder="${gg[0]===''?'kg':esc(gg[0])}" value="${esc(s.kg??'')}"><button data-a="st" data-sf="kg" data-v="${stK}" ${at}>+${stK}</button></div>
 <div class="fg"><span>횟수</span><button data-a="st" data-sf="rp" data-v="-1" ${at}>−1</button><input type="number" inputmode="numeric" data-f="rp" ${at} placeholder="${gg[1]===''?'회':esc(gg[1])}" value="${esc(s.rp??'')}"><button data-a="st" data-sf="rp" data-v="1" ${at}>+1</button></div>
 ${chips}${plateLine(e,x,g,j)}
 <button class="big" data-a="ok" ${at}>완료</button>
@@ -745,7 +748,7 @@ function coach(){
  if(!A.length){aiText='아직 완료한 운동 기록이 없어요. 최소 1회 이상 운동을 기록한 뒤 눌러 주세요.';return showAi()}
  A.sort((p,q)=>q.b-p.b);const rec14=A.filter(o=>Date.now()-o.b<14*864e5);
  const ups=[],stalls=[];
- X.forEach(day=>day.forEach(e=>{const v=e.w[S.w],p=prev(e);if(prog(v,p)>0&&!ups.some(u=>u.n==e.n)){const top=Math.max(0,...p.x.s.filter(s=>s.ok&&s.t=='M').map(s=>num(s.kg)||0));if(top>0)ups.push({n:e.n,kg:top+2.5})}}));
+ X.forEach(day=>day.forEach(e=>{const v=e.w[S.w],p=prev(e),inc=prog(v,p,e.n);if(inc>0&&!ups.some(u=>u.n==e.n)){const top=Math.max(0,...p.x.s.filter(s=>s.ok&&s.t=='M').map(s=>num(s.kg)||0));if(top>0)ups.push({n:e.n,kg:snapKg(top+inc,e.n),inc})}}));
  const M={};A.forEach(o=>o.ex.forEach(x=>{let best=null;x.s.forEach(z=>{if(!z.ok||z.t=='W')return;const v=e1(z.kg,z.rp,z.rpe);if(v&&(!best||v>best.v))best={v,z}});if(!best)return;const b0=base(x.n);(M[b0]=M[b0]||{n:x.n,L:[]}).L.push({t:o.b,w:o.s.w,c:o.s.c,best})}));
  Object.values(M).forEach(m=>{if(stallW(m.L).length)stalls.push(m.n)});
  const ml=musLoad(),redM=Object.keys(ml).filter(m=>ml[m].last&&(100-ml[m].f/6*100)<50);
@@ -755,7 +758,7 @@ function coach(){
  const needDeload=avgFa>=4||avgPa>=3||redM.length>=4;
  const lines=[];
  lines.push(`1. 최근 14일 요약: 총 ${rec14.length}회 운동 · ${rec14.reduce((a,o)=>a+o.n,0)}세트 · 누적 볼륨 ${Math.round(rec14.reduce((a,o)=>a+o.vol,0)).toLocaleString()}kg`);
- lines.push(`\n2. 다음 운동 증량 추천 (+2.5kg):\n`+(ups.length?ups.slice(0,5).map(u=>` - ${u.n} → ${u.kg}kg (목표 상한 횟수 달성)`).join('\n'):' - 현재 조건을 충족한 증량 대기 종목이 없습니다. 목표 상한 횟수를 먼저 채워 보세요.'));
+ lines.push(`\n2. 다음 운동 증량 추천:\n`+(ups.length?ups.slice(0,5).map(u=>` - ${u.n} → ${u.kg}kg (+${u.inc}kg, 목표 상한 횟수 달성)`).join('\n'):' - 현재 조건을 충족한 증량 대기 종목이 없습니다. 목표 상한 횟수를 먼저 채워 보세요.'));
  lines.push(`\n3. 정체기 점검:\n`+(stalls.length?` - ⚠️ ${stalls.join(', ')}: 2사이클째 정체 중입니다. 🔄 변경으로 대체 운동으로 교체하거나 무게를 10% 낮춰 보세요.`:' - 정체된 종목 없이 고르게 성장 중입니다!'));
  lines.push(`\n4. 회복 & 디로드 진단:\n`+(needDeload?` - 🛑 피로 누적 신호가 감지되었습니다(회복 중 부위: ${redM.join(', ')||'없음'}). 다음 주에 '＋ 주차 추가 → 디로드'를 넣거나 하루 더 쉬어 주세요.`:` - ✅ 전반적인 회복 상태가 양호합니다.${redM.length?' (현재 회복 중: '+redM.join(', ')+')':''}`));
  aiText=lines.join('\n');showAi();
@@ -794,7 +797,7 @@ function renderTime(k){const se=S.ses[k];if(!se)return toast('이 날은 아직 
 
 const dlw=b=>({wu:Math.min(b.wu,1),k:Math.max(1,Math.ceil(b.k*.6)),rep:b.rep,rpe:'6~7',r:b.r,t:'디로드: 가볍게, 자세와 가동범위에 집중',ss:b.ss,dl:1});
 function fixX(){while(X.length<7)X.push([]);X.forEach(day=>day.forEach(e=>{if(e&&e.w&&e.w[0]&&!e.w[3])e.w[3]=dlw(e.w[0])}))}
-function cwOf(p,v){if(!p||p.w==S.w)return 0;return v.dl?(r25(rw(p,{rep:v.rep,rpe:'8'})*.7)||0):rw(p,v)}
+function cwOf(p,v,en){if(!p||p.w==S.w)return 0;return v.dl?(snapKg(rw(p,{rep:v.rep,rpe:'8'},en)*.7,en)||0):rw(p,v,en)}
 
 function autoEnd(){const se=S.ses[sk()];if(se&&!se.end&&hasOk(se)&&!nextIdx(null,null)){stop();setTimeout(askEnd,0);return true}return false}
 function askEnd(){const se=S.ses[sk()];if(!se||se.end)return;let n=0,a=Infinity,vol=0;Object.values(se.ex).forEach(x=>x.s.forEach(z=>{if(z.ok){n++;if(z.ts)a=Math.min(a,z.ts);if(z.t!='W')vol+=(num(z.kg)||0)*(num(z.rp)||0)}}));
