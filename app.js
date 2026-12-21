@@ -1490,6 +1490,22 @@ window.exportCSV = () => {
   a.click();
 };
 
+window.forceReloadApp = async () => {
+  showToast('🔄 최신 버전을 불러오는 중...');
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch {}
+  const base = window.location.origin + window.location.pathname;
+  window.location.replace(`${base}?v=${Date.now()}`);
+};
+
 // ---------- Main Render ----------
 function render() {
   const root = document.getElementById('app');
@@ -1515,6 +1531,7 @@ function render() {
             <button onclick="setCycle(1)">+</button>
           </div>
           <button class="btn btn-sm" onclick="ui.tab='tools';ui.toolsSub='plate';render()">🔩 원판</button>
+          <button class="btn btn-sm" onclick="forceReloadApp()" title="최신 버전으로 새로고침">🔄</button>
         </div>
       </header>
       <main>${bodyHtml}</main>
