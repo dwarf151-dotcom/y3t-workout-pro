@@ -86,7 +86,7 @@ function saveSyncCfg(cfg) {
 function saveState(skipCloud = false) {
   state.updatedAt = Date.now();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  if (!skipCloud && syncCfg.enabled && syncCfg.url && syncCfg.key && syncCfg.syncId) {
+  if (!skipCloud && isCloudEnabled()) {
     scheduleCloudPush();
   }
 }
@@ -101,7 +101,13 @@ function showToast(msg) {
   setTimeout(() => el.remove(), 2400);
 }
 
-// ---------- Cloud Auto-Sync (Supabase REST) ----------
+// ---------- Cloud Auto-Sync (GitHub Secret Gist + Supabase REST) ----------
+function isCloudEnabled() {
+  if (!syncCfg.enabled) return false;
+  if (syncCfg.provider === 'github') return !!syncCfg.ghToken;
+  return !!(syncCfg.url && syncCfg.key && syncCfg.syncId);
+}
+
 function scheduleCloudPush() {
   syncStatus = 'syncing';
   updateSyncPill();
@@ -109,25 +115,70 @@ function scheduleCloudPush() {
   syncTimer = setTimeout(() => cloudPush(), 1100);
 }
 
+async function ensureGitHubGistId() {
+  if (syncCfg.gistId) return syncCfg.gistId;
+  const headers = {
+    Authorization: `Bearer ${syncCfg.ghToken}`,
+    Accept: 'application/vnd.github+json',
+  };
+  const listRes = await fetch('https://api.github.com/gists?per_page=100', { headers });
+  if (!listRes.ok) throw new Error(`GitHub HTTP ${listRes.status}`);
+  const gists = await listRes.json();
+  const found = gists.find((g) => g.files && g.files['y3t-pro-sync.json']);
+  if (found) {
+    saveSyncCfg({ ...syncCfg, gistId: found.id });
+    return found.id;
+  }
+  const createRes = await fetch('https://api.github.com/gists', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      description: 'Y3T Pro Auto Sync (Private)',
+      public: false,
+      files: { 'y3t-pro-sync.json': { content: JSON.stringify(state) } },
+    }),
+  });
+  if (!createRes.ok) throw new Error(`GitHub Create HTTP ${createRes.status}`);
+  const created = await createRes.json();
+  saveSyncCfg({ ...syncCfg, gistId: created.id });
+  return created.id;
+}
+
 async function cloudPush() {
-  if (!syncCfg.enabled || !syncCfg.url || !syncCfg.key || !syncCfg.syncId) return;
+  if (!isCloudEnabled()) return;
   try {
-    const base = syncCfg.url.replace(/\/$/, '');
-    const res = await fetch(`${base}/rest/v1/y3t_sync`, {
-      method: 'POST',
-      headers: {
-        apikey: syncCfg.key,
-        Authorization: `Bearer ${syncCfg.key}`,
-        'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates',
-      },
-      body: JSON.stringify({
-        id: syncCfg.syncId,
-        payload: state,
-        updated_at: state.updatedAt,
-      }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (syncCfg.provider === 'github') {
+      const gistId = await ensureGitHubGistId();
+      const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${syncCfg.ghToken}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          files: { 'y3t-pro-sync.json': { content: JSON.stringify(state) } },
+        }),
+      });
+      if (!res.ok) throw new Error(`GitHub PATCH HTTP ${res.status}`);
+    } else {
+      const base = syncCfg.url.replace(/\/$/, '');
+      const res = await fetch(`${base}/rest/v1/y3t_sync`, {
+        method: 'POST',
+        headers: {
+          apikey: syncCfg.key,
+          Authorization: `Bearer ${syncCfg.key}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify({
+          id: syncCfg.syncId,
+          payload: state,
+          updated_at: state.updatedAt,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
     syncStatus = 'synced';
   } catch (err) {
     console.error('Cloud push failed:', err);
@@ -137,24 +188,40 @@ async function cloudPush() {
 }
 
 async function cloudPull(silent = true) {
-  if (!syncCfg.enabled || !syncCfg.url || !syncCfg.key || !syncCfg.syncId) return;
+  if (!isCloudEnabled()) return;
   syncStatus = 'syncing';
   updateSyncPill();
   try {
-    const base = syncCfg.url.replace(/\/$/, '');
-    const res = await fetch(
-      `${base}/rest/v1/y3t_sync?id=eq.${encodeURIComponent(syncCfg.syncId)}&select=payload,updated_at`,
-      {
+    let remote = null;
+    if (syncCfg.provider === 'github') {
+      const gistId = await ensureGitHubGistId();
+      const res = await fetch(`https://api.github.com/gists/${gistId}`, {
         headers: {
-          apikey: syncCfg.key,
-          Authorization: `Bearer ${syncCfg.key}`,
+          Authorization: `Bearer ${syncCfg.ghToken}`,
+          Accept: 'application/vnd.github+json',
         },
-      }
-    );
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const rows = await res.json();
-    if (rows.length > 0 && rows[0].payload) {
-      const remote = rows[0].payload;
+      });
+      if (!res.ok) throw new Error(`GitHub GET HTTP ${res.status}`);
+      const gist = await res.json();
+      const raw = gist.files?.['y3t-pro-sync.json']?.content;
+      if (raw) remote = JSON.parse(raw);
+    } else {
+      const base = syncCfg.url.replace(/\/$/, '');
+      const res = await fetch(
+        `${base}/rest/v1/y3t_sync?id=eq.${encodeURIComponent(syncCfg.syncId)}&select=payload,updated_at`,
+        {
+          headers: {
+            apikey: syncCfg.key,
+            Authorization: `Bearer ${syncCfg.key}`,
+          },
+        }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      if (rows.length > 0 && rows[0].payload) remote = rows[0].payload;
+    }
+
+    if (remote) {
       if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
         state = { ...getDefaultState(), ...remote };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -170,7 +237,7 @@ async function cloudPull(silent = true) {
   } catch (err) {
     console.error('Cloud pull failed:', err);
     syncStatus = 'error';
-    if (!silent) showToast('⚠️ 클라우드 동기화 연결을 확인해 주세요.');
+    if (!silent) showToast('⚠️ 동기화 연결을 확인해 주세요. (토큰/권한 확인)');
   }
   updateSyncPill();
 }
@@ -952,48 +1019,60 @@ create policy "allow_all" on y3t_sync for all using (true) with check (true);`;
       ${tabBar}
       <div class="panel">
         <div class="panel-title">
-          <span>☁️ 아이폰 · 갤럭시 · 아이패드 자동 동기화</span>
-          <span class="sync-pill ${syncCfg.enabled ? '' : 'offline'}">${syncCfg.enabled ? '연결됨' : '미연결'}</span>
+          <span>🐙 GitHub 비공개 자동 동기화 (추천)</span>
+          <span class="sync-pill ${syncCfg.enabled && syncCfg.provider === 'github' ? '' : 'offline'}">${syncCfg.enabled && syncCfg.provider === 'github' ? '연결됨' : '미연결'}</span>
         </div>
         <div class="muted" style="margin-bottom:12px;">
-          무료 Supabase 프로젝트를 한 번만 연결하면, 아이폰·갤럭시·아이패드 어느 기기에서 설정이나 운동을 기록해도 자동으로 동기화됩니다.
-        </div>
-        <div class="field-group" style="margin-bottom:8px;">
-          <label>Supabase Project URL</label>
-          <input id="syncUrl" class="input" placeholder="https://xxxxx.supabase.co" value="${syncCfg.url || ''}"/>
-        </div>
-        <div class="field-group" style="margin-bottom:8px;">
-          <label>Supabase Anon Key</label>
-          <input id="syncKey" class="input" type="password" placeholder="eyJhbGciOi..." value="${syncCfg.key || ''}"/>
+          다른 사이트 가입 없이 <strong>GitHub 비공개 Gist(Secret Gist)</strong>에 기록을 자동 저장합니다. 아이폰·갤럭시·아이패드에 같은 토큰만 입력하면 자동으로 동기화됩니다.
         </div>
         <div class="field-group" style="margin-bottom:12px;">
-          <label>내 동기화 ID (모든 기기에 동일하게 입력)</label>
-          <input id="syncId" class="input" placeholder="예: my-y3t-2026" value="${syncCfg.syncId || 'my-y3t-main'}"/>
+          <label>GitHub Personal Access Token (gist 권한)</label>
+          <input id="ghToken" class="input" type="password" placeholder="ghp_xxxxxxxxxxxx" value="${syncCfg.ghToken || ''}"/>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-          <button class="btn btn-primary" onclick="saveAndConnectSync()">☁️ 저장 및 연결</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button class="btn btn-primary" onclick="saveAndConnectGitHub()">🐙 GitHub 연결 및 동기화</button>
           <button class="btn" onclick="cloudPull(false)">🔄 지금 동기화</button>
           ${syncCfg.enabled ? `<button class="btn btn-danger" onclick="disconnectSync()">연결 해제</button>` : ''}
         </div>
         <details>
-          <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);">📖 3분 무료 설정 방법 보기 (Supabase SQL)</summary>
+          <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);">📖 1분 만에 GitHub 토큰 발급받기</summary>
           <ol class="muted" style="padding-left:18px;margin:8px 0;">
-            <li>supabase.com 무료 가입 → 새 프로젝트 생성</li>
-            <li>SQL Editor에서 아래 쿼리 실행</li>
-            <li>Settings → API에서 Project URL과 anon key 복사해 위 칸에 입력 (아이폰·갤럭시·아이패드에 동일하게 입력)</li>
+            <li>GitHub 로그인 → <strong>Settings → Developer settings → Personal access tokens → Tokens (classic)</strong></li>
+            <li><strong>Generate new token (classic)</strong> 클릭</li>
+            <li>Expiration(만료기간)을 <strong>No expiration</strong>으로 선택하고, 아래 권한 중 <strong>gist</strong> 하나만 체크 후 생성</li>
+            <li>생성된 <code>ghp_...</code> 토큰을 아이폰·갤럭시·아이패드 위 입력칸에 동일하게 붙여넣기</li>
           </ol>
-          <div class="code-block">${sql}</div>
         </details>
       </div>
 
       <div class="panel">
-        <div class="panel-title"><span>⚡ 기기 간 빠른 코드 전송 (클라우드 없이)</span></div>
+        <div class="panel-title"><span>⚡ 기기 간 빠른 코드 전송 (토큰 없이)</span></div>
         <div class="muted" style="margin-bottom:10px;">카카오톡 나에게 보내기 등으로 코드를 복사해 다른 기기에 붙여넣으면 즉시 복원됩니다.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn" onclick="copySyncCode()">📋 동기화 코드 복사</button>
           <button class="btn" onclick="pasteSyncCode()">📥 동기화 코드 붙여넣기</button>
         </div>
       </div>
+
+      <details class="panel">
+        <summary style="cursor:pointer;font-size:14px;font-weight:700;">☁️ (선택) Supabase로 동기화하기</summary>
+        <div style="margin-top:12px;">
+          <div class="field-group" style="margin-bottom:8px;">
+            <label>Supabase Project URL</label>
+            <input id="syncUrl" class="input" placeholder="https://xxxxx.supabase.co" value="${syncCfg.url || ''}"/>
+          </div>
+          <div class="field-group" style="margin-bottom:8px;">
+            <label>Supabase Anon Key</label>
+            <input id="syncKey" class="input" type="password" placeholder="eyJhbGciOi..." value="${syncCfg.key || ''}"/>
+          </div>
+          <div class="field-group" style="margin-bottom:12px;">
+            <label>내 동기화 ID</label>
+            <input id="syncId" class="input" placeholder="예: my-y3t-2026" value="${syncCfg.syncId || 'my-y3t-main'}"/>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="saveAndConnectSync()">Supabase 연결</button>
+          <div class="code-block" style="margin-top:10px;">${sql}</div>
+        </div>
+      </details>
     `;
   }
 
@@ -1319,12 +1398,20 @@ window.resetDefaultRoutines = () => {
   showToast('기본 루틴을 복원했습니다.');
 };
 
+window.saveAndConnectGitHub = () => {
+  const ghToken = document.getElementById('ghToken').value.trim();
+  if (!ghToken) return showToast('GitHub 토큰을 입력해 주세요.');
+  saveSyncCfg({ ...syncCfg, enabled: true, provider: 'github', ghToken, gistId: '' });
+  cloudPull(false);
+  render();
+};
+
 window.saveAndConnectSync = () => {
   const url = document.getElementById('syncUrl').value.trim();
   const key = document.getElementById('syncKey').value.trim();
   const syncId = document.getElementById('syncId').value.trim();
   if (!url || !key || !syncId) return showToast('URL, Anon Key, 동기화 ID를 모두 입력해 주세요.');
-  saveSyncCfg({ enabled: true, url, key, syncId });
+  saveSyncCfg({ ...syncCfg, enabled: true, provider: 'supabase', url, key, syncId });
   cloudPull(false);
   render();
 };
