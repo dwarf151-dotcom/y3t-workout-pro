@@ -12,13 +12,17 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon.svg">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#697386;--bd:#dfe3ea;--ac:#2f6bff;--ok:#12a150;--warn:#e5484d;--wu:#b7791f;color-scheme:light;box-sizing:border-box}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--card:#181c24;--tx:#eef1f6;--mut:#9aa4b5;--bd:#2a303c;--ac:#5b8cff;--wu:#e0a84a;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0e1116;--card:#181c24;--tx:#eef1f6;--mut:#9aa4b5;--bd:#2a303c;--ac:#5b8cff;--wu:#e0a84a;color-scheme:dark}
+:root{--bg:#f4f6fa;--card:#ffffff;--tx:#0f172a;--mut:#64748b;--bd:#e2e8f0;--ac:#2563eb;--ac2:#6366f1;--ok:#10b981;--warn:#f43f5e;--wu:#d97706;--sh:0 4px 16px rgba(15,23,42,.06);color-scheme:light;box-sizing:border-box}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#090f1d;--card:#111a2e;--tx:#f1f5f9;--mut:#94a3b8;--bd:rgba(148,163,184,.16);--ac:#38bdf8;--ac2:#818cf8;--ok:#34d399;--warn:#fb7185;--wu:#fbbf24;--sh:0 8px 24px rgba(0,0,0,.32);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#090f1d;--card:#111a2e;--tx:#f1f5f9;--mut:#94a3b8;--bd:rgba(148,163,184,.16);--ac:#38bdf8;--ac2:#818cf8;--ok:#34d399;--warn:#fb7185;--wu:#fbbf24;--sh:0 8px 24px rgba(0,0,0,.32);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:calc(120px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch}
-.w{max-width:560px;margin:0 auto;padding:12px}
-h1{font-size:19px;margin:4px 0 10px}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;padding-top:calc(14px + env(safe-area-inset-top,0px));padding-bottom:calc(120px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch}
+.w{max-width:680px;margin:0 auto;padding:12px}
+h1{font-size:21px;font-weight:800;letter-spacing:-.3px;margin:4px 0 8px;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.pbar{height:6px;border-radius:99px;background:rgba(128,128,128,.16);overflow:hidden;margin:0 0 10px}
+.pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ok));border-radius:99px;transition:width .25s ease}
+.bvis{display:flex;align-items:center;justify-content:center;gap:3px;padding:16px 8px;background:var(--bg);border:1px solid var(--bd);border-radius:12px;margin:10px 0;overflow-x:auto}
+.pdisc{display:inline-flex;align-items:center;justify-content:center;border-radius:4px;font-size:10px;font-weight:800;color:#fff;writing-mode:vertical-rl}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-bottom:8px}
 .row label{display:flex;gap:4px;align-items:center}
 button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:7px 11px;cursor:pointer}
@@ -27,7 +31,7 @@ button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(
 .tabs .on{background:var(--ac);border-color:var(--ac);color:#fff}
 .nt{font-size:12px;color:var(--mut);margin:2px 0 6px}
 #el{font-size:13px;font-weight:600;color:var(--ac);font-variant-numeric:tabular-nums}
-.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin:10px 0}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px 14px;margin:10px 0;box-shadow:var(--sh)}
 .c.ss{border-left:4px solid var(--ac)}
 .h{display:flex;align-items:center;gap:8px}
 .h i{font-style:normal;background:var(--ac);color:#fff;border-radius:11px;min-width:22px;height:22px;padding:0 6px;display:grid;place-items:center;font-size:12px;flex:none}
@@ -153,6 +157,7 @@ body.lk{overflow:hidden}
 <div class="w">
 <h1>🏋️ Y3T 운동 기록</h1>
 <div class="nt" id="sy">💾 이 기기에 저장 중</div>
+<div class="pbar" id="pbar" hidden><i id="pfill" style="width:0%"></i></div>
 <div class="row" id="r1">사이클 <button id="cm">−</button><b id="cn"></b><button id="cp">+</button>
 <label><input type="checkbox" id="snd" checked> 휴식 끝 알림음</label>
 </div>
@@ -321,7 +326,9 @@ function el(){const z=$('el'),f=$('fin'),pb=$('pzb'),tb=$('tmb'),sb=$('stw');if(
  X[d].forEach(e=>{const x=cur(e);t+=x.skip?x.s.filter(q=>q.ok).length:x.s.length;x.s.forEach(q=>{if(q.ok){n++;if(q.ts){a=Math.min(a,q.ts);b=Math.max(b,q.ts)}}})});
  const se=S.ses[sk()],en=se&&se.end,ps=se&&se.ps,st=(se&&se.st)||0,on=!!(n||st),wt=(a<Infinity||st)?wtime(se,a):0;let tx=`완료 ${n}/${t}세트`;
  if(en&&a<Infinity)tx+=` · ✅ 종료 · 총 ${num(se.dm)>0?num(se.dm):Math.max(1,Math.round(wt/6e4))}분`;else if(ps&&on)tx+=` · ⏸ 일시정지 ${fmt(Math.floor(wt/1000))}`;else if(on&&Date.now()-Math.max(b,st)<3*36e5)tx+=` · ⏱ ${fmt(Math.floor(wt/1000))}`;
- if(z.textContent!=tx)z.textContent=tx;const ft=en?'↩ 운동 재개':!n&&st?'✕ 시작 취소':'🏁 운동 종료';f.hidden=!(on||en);sb.hidden=!!(on||en||!X[d].length);f.classList.toggle('go',!en);if(f.textContent!=ft)f.textContent=ft;
+ if(z.textContent!=tx)z.textContent=tx;
+ const pb2=$('pbar'),pf=$('pfill');if(pb2&&pf){pb2.hidden=!(view=='w'&&t>0);pf.style.width=(t?Math.round(n/t*100):0)+'%'}
+ const ft=en?'↩ 운동 재개':!n&&st?'✕ 시작 취소':'🏁 운동 종료';f.hidden=!(on||en);sb.hidden=!!(on||en||!X[d].length);f.classList.toggle('go',!en);if(f.textContent!=ft)f.textContent=ft;
  pb.hidden=!on||!!en;tb.hidden=!en;const pt=ps?'▶ 계속':'⏸ 일시정지';pb.classList.toggle('on',!!ps);if(pb.textContent!=pt)pb.textContent=pt}
 setInterval(el,1000);
 function nextIdx(i,t){const E=X[d],f=k=>{const x=cur(E[k]);if(x.skip)return null;const m=x.s.findIndex(s=>!s.ok);return m<0?null:[k,m]};
@@ -462,6 +469,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(a=='pkrx'){pk.ed=null;return PL()}
  if(a=='pkd'){S.lib=(S.lib||[]).filter(z=>z.n!=q.n);sv();return PL()}
  if(a=='fw')return fillW();
+ if(a=='fwu')return fillWarmups();
  if(a=='st'){const x=cur(e,true),s=x.s[j],v=e.w[S.w],p=prev(e),g=sug(x,v,p,prog(v,p))[j],f=q.sf,b0=num(s[f])||num(f=='kg'?g[0]:g[1])||0;s[f]=String(Math.max(0,Math.round((b0+ +q.v)*100)/100));sv();return R()}
  if(a=='frpe'){const s=cur(e,true).s[j];s.rpe=String(s.rpe)==q.v?'':q.v;sv();return R()}
  if(a=='rp10'){unlock();return start(10,'레스트포즈: 같은 무게로 이어서')}
@@ -516,7 +524,12 @@ const p0=s=>{const a=String(s).split('-').map(Number);return new Date(a[0],a[1]-
 const today0=()=>{const x=new Date(Date.now());x.setHours(0,0,0,0);return x.getTime()};
 const mon=t=>{const x=new Date(t);x.setHours(0,0,0,0);return x.getTime()-((x.getDay()+6)%7)*dayMs};
 let dayK=ymd(Date.now());
-function fixCfg(){S.cfg=Object.assign({sb:15,bb:20,jb:0,pl:[25,20,15,10,5,2.5,1.25],voice:false,auto:true,focus:false,start:'',plan:[0,1,2],plans:{}},S.cfg||{});
+function fillWarmups(){let n=0;X[d].forEach(e=>{const x0=cur(e),m1=x0.s.find(s=>s.t=='M'&&num(s.kg)>0);if(!m1)return;const top=num(m1.kg),ws=x0.s.filter(s=>s.t=='W');if(!ws.length)return;
+ const pct=ws.length<=1?[.6]:ws.length==2?[.5,.75]:[.45,.65,.8,.9],rps=[10,6,4,3],x=cur(e,true);let wi=0;
+ x.s.forEach(s=>{if(s.t=='W'){if(!s.ok){s.kg=String(r25(top*pct[Math.min(wi,pct.length-1)])||2.5);s.rp=String(rps[wi]||3);n++}wi++}})});
+ if(!n)return toast('본세트 무게(kg)를 먼저 입력하면 웜업을 계산해 드려요');sv();R();toast('🔥 '+n+'개 웜업 세트 무게를 자동 계산했어요')}
+function fixCfg(){S.cfg=Object.assign({sb:15,bb:20,jb:0,pl:[25,20,15,10,5,2.5,1.25],voice:false,auto:true,focus:false,start:'',plan:[0,1,2],plans:{},theme:'auto'},S.cfg||{});
+ if(S.cfg.theme=='dark'||S.cfg.theme=='light')document.documentElement.setAttribute('data-theme',S.cfg.theme);else document.documentElement.removeAttribute('data-theme');
  if(!Array.isArray(S.cfg.pl)||!S.cfg.pl.length)S.cfg.pl=[25,20,15,10,5,2.5,1.25];try{$('wk').checked=!!S.wk}catch(e){}if(!S.cfg.plans||typeof S.cfg.plans!='object')S.cfg.plans={};normK()}
 function anchor(){normK();S.cfg.start=ymd(mon(Date.now())-wiOf(S.c,S.k)*7*dayMs)}
 function todayPos(){if(!S.cfg.start||isNaN(p0(S.cfg.start)))return null;const T=today0();let wd=(new Date(T).getDay()+6)%7,wi=Math.round((mon(T)-mon(p0(S.cfg.start)))/(7*dayMs));
@@ -584,6 +597,7 @@ function renderSet(){const c=S.cfg,nb=(f,l)=>`<label>${l}<input type="number" in
 <div class="ad"><button data-a="ghsave" class="on">🐙 연결 및 동기화</button>${GH.token?'<button data-a="ghoff">연결 해제</button>':''}</div>
 <details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--ac)">📖 1분 토큰 발급 방법</summary><p class="nt">github.com/settings/tokens/new 접속 → 만료기간 No expiration → <b>gist</b> 체크 → 생성된 <code>ghp_...</code> 토큰을 세 기기에 동일하게 입력</p></details>
 <b>소리·화면</b><div id="setx"></div>
+<label>화면 테마<select data-cf="theme"><option value="auto"${c.theme=='auto'?' selected':''}>시스템 설정 따름</option><option value="dark"${c.theme=='dark'?' selected':''}>다크 모드</option><option value="light"${c.theme=='light'?' selected':''}>라이트 모드</option></select></label>
 <b>주차 자동 진행</b>
 <label class="ck2"><input type="checkbox" data-cf="auto"${c.auto?' checked':''}> 앱을 열면 오늘의 사이클·주차·요일을 자동으로 고르기</label>
 <label>사이클 1 · 1주차가 시작된 월요일<input type="date" data-cf="start" value="${esc(c.start||'')}"></label>
@@ -593,6 +607,7 @@ function renderSet(){const c=S.cfg,nb=(f,l)=>`<label>${l}<input type="number" in
 <label>보유 원판(kg, 쉼표로 구분)<input type="text" data-cf="pl" value="${esc(c.pl.join(', '))}"></label>`);const sx=$('setx');if(sx)HOLD.forEach(id=>{const n=$(id);if(n)sx.appendChild(n)})}
 function setCfg(t){const f=t.dataset.cf,c=S.cfg;
  if(f=='voice'||f=='auto')c[f]=t.checked;
+ else if(f=='theme'){c.theme=t.value;if(c.theme=='dark'||c.theme=='light')document.documentElement.setAttribute('data-theme',c.theme);else document.documentElement.removeAttribute('data-theme')}
  else if(f=='pl'){const L=t.value.split(/[,\s]+/).map(Number).filter(x=>x>0);if(L.length)c.pl=L}
  else if(f=='start'){if(t.value){c.start0=c.start;c.start=t.value}}
  else c[f]=Math.max(0,num(t.value)||0);
@@ -623,7 +638,10 @@ const PCE=()=>[['스미스',S.cfg.sb],['바벨',S.cfg.bb],['재머암',S.cfg.jb]
 function renderPC(){openOv('🔩 원판 계산기',`<div class="g3" style="grid-template-columns:1fr 1fr"><label>목표 무게(kg)<input id="pcw" type="number" inputmode="decimal" step="0.5" value="${esc(pcS.kg)}"></label><label>기구<select id="pcq">${PCE().map((q,i)=>`<option value="${i}"${i==pcS.q?' selected':''}>${q[0]} (${q[0]=='재머암'?'기본':'봉'} ${q[1]}kg)</option>`).join('')}</select></label></div><div id="pco" class="pco"></div><p class="nt">보유 원판 ${S.cfg.pl.join(', ')}kg · 봉 무게와 원판 종류는 ⚙️ 설정에서 바꿀 수 있어요.</p>`);pcOut()}
 function pcOut(){const o=$('pco');if(!o)return;const q=PCE()[pcS.q]||PCE()[0],kg=num(pcS.kg);if(!(kg>0)){o.textContent='목표 무게를 입력하세요';return}
  const r=plates(kg,q[1]);if(!r){o.textContent=`봉 무게(${q[1]}kg)보다 가볍거나 같아요`;return}
- o.innerHTML=`<b>한쪽에 ${r.out.join(' + ')||'없음'}</b>${r.rest>0?`<br><span class="mut">${fk(r.rest*2)}kg는 맞출 원판이 없어요 → ${fk(kg-r.rest*2)}kg로 하세요</span>`:''}<br><span class="mut">원판 양쪽 합계 ${fk(kg-q[1]-r.rest*2)}kg + ${q[0]=='재머암'?'기본 무게':'봉'} ${q[1]}kg</span>`}
+ const col={25:'#ef4444',20:'#3b82f6',15:'#eab308',10:'#22c55e',5:'#a855f7',2.5:'#64748b',1.25:'#94a3b8'},ht={25:84,20:76,15:68,10:58,5:48,2.5:40,1.25:34};
+ const disc=p=>`<div class="pdisc" style="width:17px;height:${ht[p]||46}px;background:${col[p]||'#475569'}">${p}</div>`;
+ const vis=`<div class="bvis">${r.out.slice().reverse().map(disc).join('')}<div style="width:76px;height:10px;background:#cbd5e1;border-radius:4px;margin:0 4px"></div>${r.out.map(disc).join('')}</div>`;
+ o.innerHTML=`${vis}<b>한쪽에 ${r.out.join(' + ')||'없음'}</b>${r.rest>0?`<br><span class="mut">${fk(r.rest*2)}kg는 맞출 원판이 없어요 → ${fk(kg-r.rest*2)}kg로 하세요</span>`:''}<br><span class="mut">원판 양쪽 합계 ${fk(kg-q[1]-r.rest*2)}kg + ${q[0]=='재머암'?'기본 무게':'봉'} ${q[1]}kg</span>`}
 
 function condRow(){const se=S.ses[sk()],c=(se&&se.cond)||{},any=c.sl||c.fa||c.pa||c.bw;
  const sel=(f,l)=>`<label>${l}<select data-cd="${f}"><option value="">-</option>${[1,2,3,4,5].map(n=>`<option${String(c[f])==String(n)?' selected':''}>${n}</option>`).join('')}</select></label>`;
@@ -683,6 +701,10 @@ function histExtra(A){let h='';const M={};
  h+=`<section class="c"><b>이번 주 부위별 세트 (월요일부터)</b><p class="nt">완료/계획 · 웜업 제외 · 계획은 ${W[S.w].n} 기준</p>${muscleWeek()}</section>`;
  const BW=[];for(const k in S.ses){const c=S.ses[k].cond;if(c&&num(c.bw)>0)BW.push({t:c.t||0,y:num(c.bw)})}BW.sort((a,b)=>a.t-b.t);
  if(BW.length){const z=BW[BW.length-1],df=fk(z.y-BW[0].y);h+=`<section class="c"><b>체중</b><p>최근 ${z.y}kg${BW.length>1?` · 첫 기록 대비 ${df>0?'+':''}${df}kg`:''}</p>${BW.length>1?svgLine(BW.map(q=>({y:q.y,lab:dstr(q.t),tip:`${dstr(q.t)} · ${q.y}kg`})),'체중')+'<p class="tip nt">점을 누르면 그날 체중이 보여요</p>':''}</section>`}
+ const Vpts=A.filter(o=>o.vol>0).slice(0,12).reverse();
+ if(Vpts.length>=2){h+=`<section class="c"><b>🔥 일자별 총 볼륨 (kg)</b>${svgLine(Vpts.map(o=>({y:Math.round(o.vol),lab:dstr(o.b),tip:`${dstr(o.b)} · ${D[o.s.d]} · ${Math.round(o.vol).toLocaleString()}kg`})),'총 볼륨')}<p class="tip nt">점을 누르면 그날 볼륨이 보여요</p></section>`}
+ const PRs=Object.values(M).map(m=>{const best=m.L.reduce((a,b)=>b.best.v>a.best.v?b:a);return{n:m.n,v:best.best.v,z:best.best.z}}).sort((a,b)=>b.v-a.v).slice(0,8);
+ if(PRs.length){h+=`<section class="c"><b>🏆 개인 최고 기록 (PR) 명예의 전당</b>${PRs.map(p=>`<div class="hr"><span>${esc(p.n)}</span><span><b>${p.v}kg</b> <small class="mut">(${esc(p.z.kg)}×${esc(p.z.rp)})</small></span></div>`).join('')}</section>`}
  return h}
 const tipH=ev=>{const c=ev.target&&ev.target.closest&&ev.target.closest('circle[data-tip]');if(!c)return;const sec=c.closest('section'),p=sec&&sec.querySelector('.tip');if(p){p.textContent=c.getAttribute('data-tip');p.className='tip pv'}};
 document.addEventListener('click',tipH);document.addEventListener('pointerover',tipH);
@@ -730,7 +752,7 @@ function autoEnd(){const se=S.ses[sk()];if(se&&!se.end&&hasOk(se)&&!nextIdx(null
 function askEnd(){const se=S.ses[sk()];if(!se||se.end)return;let n=0,a=Infinity,vol=0;Object.values(se.ex).forEach(x=>x.s.forEach(z=>{if(z.ok){n++;if(z.ts)a=Math.min(a,z.ts);if(z.t!='W')vol+=(num(z.kg)||0)*(num(z.rp)||0)}}));
  openOv('🎉 모든 세트를 완료했어요',`<p class="pco">${n}세트 · ${a<Infinity?fmt(Math.floor(wtime(se,a)/1000))+' · ':''}볼륨 ${Math.round(vol).toLocaleString()}kg</p><p class="nt">운동을 종료하면 운동 시간이 멈추고 기록이 마무리돼요.</p><div class="ad"><button class="big" data-a="endy">🏁 운동 종료</button></div><div class="ad"><button data-a="endn">계속하기 (세트 더 하기)</button></div>`)}
 function dayBar(){const se=S.ses[sk()],sk0=!!(se&&se.skip);
- return `<div class="ad"><button data-a="fw">⚖️ 기록 보고 무게 채우기</button>${hasOk(se)?'':`<button data-a="skd">${sk0?'↩ 쉰 날 표시 취소':'😴 이 날은 쉬기'}</button>`}</div>`+
+ return `<div class="ad"><button data-a="fw">⚖️ 기록 보고 무게 채우기</button><button data-a="fwu">🔥 워밍업 자동 계산</button>${hasOk(se)?'':`<button data-a="skd">${sk0?'↩ 쉰 날 표시 취소':'😴 이 날은 쉬기'}</button>`}</div>`+
   (sk0?'<section class="c"><b>😴 이 날은 쉰 날로 표시했어요</b><p>달력에 ✕(놓침) 대신 "쉼"으로 보여요. 운동을 기록하면 자동으로 취소돼요.</p></section>':'')}
 const skTxt=se=>{const L=Object.values(se.ex||{}).filter(x=>x.skip).map(x=>x.n);return L.length?`<p class="pv">⏭ 건너뜀: ${esc(L.join(', '))}</p>`:''};
 
