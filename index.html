@@ -263,10 +263,10 @@ function sug(x,v,p,inc,en){const P={W:[],M:[],D:[]};if(p)p.x.s.forEach(s=>{if(s.
  const cw=cwOf(p,v,en),top=cw||Math.max(0,...P.M.map(s=>num(s.kg)||0)),nW=x.s.filter(s=>s.t=='W').length,pct=nW<=1?[.6]:nW==2?[.5,.75]:[.45,.65,.8,.9],c={W:0,M:0,D:0};
  const out=[];x.s.forEach((s,j)=>out.push((()=>{const i=c[s.t]++,L=P[s.t]||[],q=L[i]||L[L.length-1];
   if(s.t=='D'){const pv=x.s[j-1],bk=num(pv&&pv.kg)||num(out[j-1]&&out[j-1][0]);if(bk>0)return[snapKg(bk*.75,en)||'',q?q.rp:'']}
-  if(s.t=='W'){if(q&&!cw)return[q.kg,q.rp];if(top)return[snapKg(top*pct[Math.min(i,pct.length-1)],en),[10,6,4,3][i]||3];return['','']}
+  if(s.t=='W'){if(q&&!cw){const qk=num(q.kg);return[qk>0?snapKg(qk,en):'',q.rp]}if(top)return[snapKg(top*pct[Math.min(i,pct.length-1)],en),[10,6,4,3][i]||3];return['','']}
   if(s.t=='M'&&q&&cw)return[cw,String(topRep(v.rep)||q.rp)];
   if(s.t=='M'&&q){const kg=num(q.kg);return[kg>0?snapKg(kg+inc,en):'',q.rp]}
-  if(q)return[q.kg,q.rp];
+  if(q){const qk=num(q.kg);return[qk>0?snapKg(qk,en):'',q.rp]}
   if(s.t=='D'&&top)return[snapKg(top*.7,en),''];
   return['','']})()));return out}
 function labels(){let g=0,j=0;const ch=()=>String.fromCharCode(64+g);return X[d].map((e,i)=>{if(i>0&&X[d][i-1].w[S.w].ss){j++;return ch()+j}g++;j=1;return e.w[S.w].ss&&X[d][i+1]?ch()+'1':ch()})}
@@ -337,10 +337,14 @@ function R(){fixX();$('cn').textContent=S.c;const t=view=='w'||view=='e';['wt','
  if(S.cfg.focus){$('list').innerHTML=focusView();return}
  const lab=labels();$('list').innerHTML=(X[d].length?dayBar()+condRow():'')+X[d].map((e,i)=>card(e,i,lab[i])).join('')+(X[d].length?'':d==6?sunEmpty():'<p class="nt">운동이 없어요. 아래 버튼으로 추가하세요.</p>')+'<div class="ad"><button data-a="addE">+ 운동 추가</button><button data-a="toE">🗑 운동 삭제·순서 변경</button></div>'}
 const wtime=(se,a)=>{const a0=se&&se.st&&!(se.st>=a)?se.st:a;return Math.max(0,((se&&se.end)||(se&&se.ps)||Date.now())-a0-((se&&se.pz)||0))};
-function fillW(){let n=0;X[d].forEach(e=>{const p=prev(e);if(!p)return;const v=e.w[S.w],x0=cur(e),g=sug(x0,v,p,prog(v,p,e.n),e.n);
-  const need=x0.s.some((s,j)=>!s.ok&&(s.kg==null||s.kg==='')&&g[j][0]!=='');if(!need)return;
-  const x=cur(e,true);x.s.forEach((s,j)=>{if(!s.ok&&(s.kg==null||s.kg==='')&&g[j][0]!==''){s.kg=String(g[j][0]);n++}})});
- if(!n)return toast('채울 무게가 없어요 · 같은 운동의 지난 기록이 있어야 해요');sv();R();toast('⚖️ '+n+'세트에 추천 무게를 채웠어요 · 직접 바꿔도 돼요')}
+function fillW(){let n=0,adj=0;X[d].forEach(e=>{const p=prev(e),v=e.w[S.w],x0=cur(e),g=p?sug(x0,v,p,prog(v,p,e.n),e.n):null;
+  const need=x0.s.some((s,j)=>{if(s.ok)return false;if(s.kg==null||s.kg==='')return !!(g&&g[j][0]!=='');const k=num(s.kg);return k>0&&snapKg(k,e.n)!==k});
+  if(!need)return;
+  const x=cur(e,true);x.s.forEach((s,j)=>{if(s.ok)return;
+    if(s.kg==null||s.kg===''){if(g&&g[j][0]!==''){s.kg=String(g[j][0]);n++}}
+    else{const k=num(s.kg),sn=snapKg(k,e.n);if(k>0&&sn!==k){s.kg=String(sn);adj++}}})});
+ if(!n&&!adj)return toast('채우거나 보정할 무게가 없어요');sv();R();
+ toast('⚖️ '+(n?n+'세트 채움':'')+(n&&adj?' · ':'')+(adj?adj+'세트 원판 무게로 자동 보정':'')+' 완료')}
 function el(){const z=$('el'),f=$('fin'),pb=$('pzb'),tb=$('tmb'),sb=$('stw');if(view!='w'){z.textContent='';f.hidden=true;pb.hidden=true;tb.hidden=true;sb.hidden=true;return}let n=0,t=0,a=Infinity,b=0;
  X[d].forEach(e=>{const x=cur(e);t+=x.skip?x.s.filter(q=>q.ok).length:x.s.length;x.s.forEach(q=>{if(q.ok){n++;if(q.ts){a=Math.min(a,q.ts);b=Math.max(b,q.ts)}}})});
  const se=S.ses[sk()],en=se&&se.end,ps=se&&se.ps,st=(se&&se.st)||0,on=!!(n||st),wt=(a<Infinity||st)?wtime(se,a):0;let tx=`완료 ${n}/${t}세트`;
