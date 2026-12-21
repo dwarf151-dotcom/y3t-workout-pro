@@ -1,4 +1,4 @@
-const CACHE_NAME = 'y3t-pro-v2';
+const CACHE_NAME = 'y3t-pro-v3';
 const ASSETS = ['./', './index.html', './styles.css', './data.js', './app.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
